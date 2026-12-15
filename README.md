@@ -34,7 +34,7 @@ frontend/flutter_frontend/
 
 ### 1. Database
 
-Prerequisites: Go 1.20+, PostgreSQL, and Flutter. On macOS:
+Prerequisites: Go 1.25+, PostgreSQL, and the Flutter SDK (Dart `^3.10.0`). On macOS:
 
 ```bash
 brew install postgresql@16
