@@ -1,106 +1,96 @@
 # FlutterGoDemo
 
+A workout log app: a Flutter client talking to a Go gRPC service backed by PostgreSQL.
 
-# Backend Service (Go + gRPC + PostgreSQL)
+## What it does
 
-This backend provides a simple user service with:
+- Register, log in, and manage an account (name, date of birth, email, deactivation)
+- Create, list, edit and delete workout logs, each with a category (Chest, Back, Legs, Shoulders, Arms, Core, Cardio, Other)
+- Filter logs by category, search by date (year, month or day), and sort newest or oldest first
 
-- User registration
-- User login
-- Fetch user by ID
+The client and server share one contract, [`user.proto`](backend/internal/proto/user.proto), which defines `UserService` (register, login, profile, account deactivation and workout log CRUD). Passwords are stored as bcrypt hashes.
 
-Tech stack:
+## Tech stack
 
-- Go
-- gRPC
-- PostgreSQL
-- GORM (ORM)
+- Backend: Go, gRPC, Protocol Buffers, GORM, PostgreSQL
+- Frontend: Flutter (Dart) with the `grpc` and `protobuf` packages
 
----
+## Project structure
 
-## 1. Prerequisites
+```
+backend/
+  cmd/server/          entry point (gRPC server on :50051)
+  internal/db/         database connection
+  internal/proto/      user.proto and generated Go code
+  internal/user/       user and workout log services
+  internal/workout/    workout log model
+frontend/flutter_frontend/
+  lib/pages/           login, account and workout log screens
+  lib/services/        gRPC channel
+  lib/proto/           generated Dart code
+```
 
-- Go (1.20+)
-- `protoc` (Protocol Buffers compiler)
-- PostgreSQL (locally installed)
-- Git
+## Running it
 
-## 2. Install PostgreSQL via Homebrew (macOS)
+### 1. Database
+
+Prerequisites: Go 1.20+, PostgreSQL, and Flutter. On macOS:
 
 ```bash
 brew install postgresql@16
 brew services start postgresql@16
+createdb sample_db
 ```
 
-### Create the database and grant permissions:
+The backend connects to PostgreSQL using these environment variables, with the defaults shown:
+
+| Variable | Default |
+|---|---|
+| `DB_HOST` | `localhost` |
+| `DB_PORT` | `5432` |
+| `DB_USER` | `postgres` |
+| `DB_PASSWORD` | `postgres` |
+| `DB_NAME` | `sample_db` |
+
+Set them if your local setup differs. Tables are created automatically on startup.
+
+### 2. Backend
 
 ```bash
-psql sample_db
-```
-### In the psql prompt:
-
-```bash
-CREATE DATABASE sample_db;
-
-GRANT ALL PRIVILEGES ON DATABASE sample_db TO postgres;
-GRANT ALL ON SCHEMA public TO postgres;
-ALTER SCHEMA public OWNER TO postgres;
-
-\q
-```
-By default, the backend connects with:
-	•	host: localhost
-	•	port: 5432
-	•	user: postgres
-	•	password: postgres (or empty, depending on your local setup)
-	•	db: sample_db
-
-You can override these using environment variables (see below).
-
-
-## 3. Go Dependencies
-From the backend/ folder:
-```bash
+cd backend
 go mod tidy
-```
-This will ensure all Go dependencies are installed (GORM, gRPC, protobuf, etc.).
-
-## 4. gRPC Code Generation (only if user.proto changes)
-
-The generated Go files (user.pb.go, user_grpc.pb.go) are already checked in.
-
-If you modify internal/proto/user.proto, regenerate them:
-### 1.	Install the protoc plugins (one time):
-```bash
-go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
-go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
-```
-Make sure $(go env GOPATH)/bin is in your PATH.
-
-
-### 2.	From backend/internal/proto:
-```bash
-cd internal/proto
-
-protoc \
-  --go_out=. \
-  --go-grpc_out=. \
-  --go_opt=paths=source_relative \
-  --go-grpc_opt=paths=source_relative \
-  user.proto
-```
-
-## 5. Running the server
-
-From the backend/ directory:
-```bash
 go run ./cmd/server
 ```
-Expected log output:
+
+Expected output:
+
 ```text
 connected to database
 gRPC server listening on :50051
 ```
 
-# Frontend Services (Flutter)
+### 3. Frontend
 
+The client connects to `localhost:50051` (see `lib/services/grpc_client.dart`). Change the host there when running on a physical device or an Android emulator.
+
+```bash
+cd frontend/flutter_frontend
+flutter pub get
+flutter run
+```
+
+## Regenerating gRPC code
+
+The generated files are checked in. After editing `user.proto`, install the plugins and regenerate the Go code:
+
+```bash
+go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+
+cd backend/internal/proto
+protoc --go_out=. --go-grpc_out=. \
+  --go_opt=paths=source_relative --go-grpc_opt=paths=source_relative \
+  user.proto
+```
+
+The Dart bindings in `frontend/flutter_frontend/lib/proto/` are generated from the copy at `frontend/flutter_frontend/proto/user.proto`; keep the two files in sync.
